@@ -38,17 +38,66 @@
         return out;
     }
 
-    // A kept run reads its bars from this in-memory provider, so new bars can be added and only they are computed
-    // (PineTS updateTail). A plain array source has no such path.
-    function MemoryProvider(store) { this.store = store; }
+    // Every run reads its bars from this in-memory provider: the engine then knows the chart timeframe,
+    // request.security gets higher timeframes built from the chart bars (UTC days, weeks from Monday, calendar
+    // months), and a kept run can take new bars with only those computed (PineTS updateTail). A lower timeframe
+    // than the chart has no data here: the script sees na.
+    var MINUTE = 60000;
+    function minutesOf(tf) {
+        var s = String(tf).toUpperCase();
+        if (/^\d+$/.test(s)) return Number(s);
+        var m = /^(\d*)([SDWM])$/.exec(s);
+        if (!m) return NaN;
+        var n = m[1] ? Number(m[1]) : 1;
+        return m[2] === 'S' ? n / 60 : m[2] === 'D' ? n * 1440 : m[2] === 'W' ? n * 10080 : n * 43200;
+    }
+    function periodStart(t, tf) {
+        var s = String(tf).toUpperCase();
+        var d = new Date(t);
+        if (/^\d*M$/.test(s)) return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+        if (/^\d*W$/.test(s)) return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - ((d.getUTCDay() + 6) % 7) * 1440 * MINUTE;
+        var ms = minutesOf(s) * MINUTE;
+        return Math.floor(t / ms) * ms;
+    }
+    function periodEnd(start, tf) {
+        var s = String(tf).toUpperCase();
+        if (/^\d*M$/.test(s)) { var d = new Date(start); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); }
+        return start + minutesOf(s) * MINUTE;
+    }
+    function aggregate(bars, tf) {
+        var out = [];
+        var cur = null;
+        for (var i = 0; i < bars.length; i++) {
+            var b = bars[i];
+            var start = periodStart(b.openTime, tf);
+            if (!cur || cur.openTime !== start) {
+                cur = { openTime: start, closeTime: periodEnd(start, tf), open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0 };
+                out.push(cur);
+            } else {
+                if (b.high > cur.high) cur.high = b.high;
+                if (b.low < cur.low) cur.low = b.low;
+                cur.close = b.close;
+                cur.volume += b.volume || 0;
+            }
+        }
+        return out;
+    }
+
+    function MemoryProvider(store, chartTf) { this.store = store; this.chartTf = chartTf; }
     MemoryProvider.prototype.configure = function () {};
     MemoryProvider.prototype.getSymbolInfo = async function (t) {
         return { ticker: t, tickerid: t, description: t, timezone: 'UTC', session: '24x7', type: 'cfd', currency: '', basecurrency: '', mintick: 0.01, pricescale: 100, minmove: 1 };
     };
     MemoryProvider.prototype.getMarketData = async function (t, tf, limit, sDate, eDate) {
+        var src = this.store;
+        if (tf != null && String(tf) !== String(this.chartTf)) {
+            var want = minutesOf(tf), have = minutesOf(this.chartTf);
+            if (!(want > have)) return [];
+            src = aggregate(this.store, tf);
+        }
         var out = [];
-        for (var i = 0; i < this.store.length; i++) {
-            var b = this.store[i];
+        for (var i = 0; i < src.length; i++) {
+            var b = src[i];
             if ((sDate == null || b.openTime >= sDate) && (eDate == null || b.openTime <= eDate)) out.push(Object.assign({}, b));
         }
         return limit ? out.slice(-limit) : out;
@@ -100,16 +149,14 @@
     async function run(req) {
         var t0 = performance.now();
         var indicator = new lib.Indicator(req.script, req.inputs || undefined);
-        var ctx;
+        var store = typeof req.keep === 'string' ? req.bars.slice() : req.bars;
+        var tf = timeframeOf(store);
+        var pine = new lib.PineTS(new MemoryProvider(store, tf), 'CHART', tf);
+        var ctx = await pine.run(indicator);
         if (typeof req.keep === 'string') {
-            var store = req.bars.slice();
-            var pine = new lib.PineTS(new MemoryProvider(store), 'CHART', timeframeOf(store));
-            ctx = await pine.run(indicator);
             kept.delete(req.keep);
             kept.set(req.keep, { pine: pine, ctx: ctx, store: store });
             if (kept.size > KEEP_MAX) kept.delete(kept.keys().next().value);
-        } else {
-            ctx = await new lib.PineTS(req.bars).run(indicator);
         }
         var got = collect(ctx);
         var plots = got.plots;
