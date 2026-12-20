@@ -1,0 +1,45 @@
+<!doctype html>
+<!--
+  Pine engine sandbox frame. AGPL-3.0-only.
+  Source: https://github.com/khattabi1/pine-engine (a fork of LuxAlgo PineTS, https://github.com/LuxAlgo/PineTS).
+  Built by scripts/build-sandbox.mjs: the engine and the worker are inlined below.
+  Load it in <iframe sandbox="allow-scripts"> with no allow-same-origin: the frame has an opaque origin,
+  no cookies, no storage, no access to its parent page, and (CSP) no network.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src 'none'">
+<meta name="source" content="https://github.com/khattabi1/pine-engine">
+<title>Pine engine sandbox</title>
+</head>
+<body>
+<script>
+(function () {
+    'use strict';
+    var ENGINE = /*ENGINE*/'';
+    var WORKER = /*WORKER*/'';
+    var url = URL.createObjectURL(new Blob([ENGINE, '\n;\n', WORKER], { type: 'text/javascript' }));
+    var worker = null;
+
+    function startWorker() {
+        worker = new Worker(url);
+        worker.onmessage = function (e) {
+            if (e.data && e.data.v === 1) parent.postMessage(e.data, '*');
+        };
+    }
+    startWorker();
+
+    // only messages from the page that holds this frame, protocol v1
+    addEventListener('message', function (e) {
+        if (e.source !== parent) return;
+        var msg = e.data;
+        if (!msg || msg.v !== 1 || typeof msg.id !== 'string') return;
+        if (msg.type === 'run') worker.postMessage(msg);
+    });
+
+    parent.postMessage({ v: 1, type: 'ready' }, '*');
+})();
+</script>
+</body>
+</html>
