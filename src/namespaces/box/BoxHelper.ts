@@ -11,8 +11,8 @@ import { consumeDrawingCreation, DrawingStore, validateDrawingMaximum } from '..
 
 //prettier-ignore
 const BOX_NEW_SIGNATURES = [
-    ['left', 'top', 'right', 'bottom', 'border_color', 'border_width', 'border_style', 'extend', 'xloc', 'bgcolor', 'text', 'text_size', 'text_color', 'text_halign', 'text_valign', 'text_wrap', 'text_font_family', 'force_overlay'],
-    ['top_left', 'bottom_right', 'border_color', 'border_width', 'border_style', 'extend', 'xloc', 'bgcolor', 'text', 'text_size', 'text_color', 'text_halign', 'text_valign', 'text_wrap', 'text_font_family', 'force_overlay'],
+    ['left', 'top', 'right', 'bottom', 'border_color', 'border_width', 'border_style', 'extend', 'xloc', 'bgcolor', 'text', 'text_size', 'text_color', 'text_halign', 'text_valign', 'text_wrap', 'text_font_family', 'force_overlay', 'text_formatting'],
+    ['top_left', 'bottom_right', 'border_color', 'border_width', 'border_style', 'extend', 'xloc', 'bgcolor', 'text', 'text_size', 'text_color', 'text_halign', 'text_valign', 'text_wrap', 'text_font_family', 'force_overlay', 'text_formatting'],
 ];
 
 //prettier-ignore
@@ -23,7 +23,7 @@ const BOX_NEW_ARGS_TYPES: Record<string, string> = {
     extend: 'string', xloc: 'string', bgcolor: 'color',
     text: 'string', text_size: 'size', text_color: 'color',
     text_halign: 'string', text_valign: 'string', text_wrap: 'string',
-    text_font_family: 'string', force_overlay: 'boolean',
+    text_font_family: 'string', force_overlay: 'boolean', text_formatting: 'string',
 };
 
 export class BoxHelper {
@@ -182,7 +182,7 @@ export class BoxHelper {
             parsed.border_width, parsed.bgcolor,
             parsed.text, parsed.text_color, parsed.text_size,
             parsed.text_halign, parsed.text_valign, parsed.text_wrap,
-            parsed.text_font_family, undefined,
+            parsed.text_font_family, parsed.text_formatting,
             parsed.force_overlay,
         );
     }

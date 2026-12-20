@@ -67,7 +67,8 @@
         });
         all('__boxes__').forEach(function (b) {
             out.boxes.push({ left: timeAt(b.left, b.xloc), top: b.top, right: timeAt(b.right, b.xloc), bottom: b.bottom, border_color: b.border_color,
-                border_width: b.border_width, border_style: b.border_style, bgcolor: b.bgcolor, text: b.text, text_color: b.text_color, extend: b.extend });
+                border_width: b.border_width, border_style: b.border_style, bgcolor: b.bgcolor, text: b.text, text_color: b.text_color, extend: b.extend,
+                text_size: b.text_size, text_halign: b.text_halign, text_valign: b.text_valign, text_formatting: b.text_formatting });
         });
         all('__labels__').forEach(function (l) {
             var t = timeAt(l.x, l.xloc);
@@ -77,7 +78,8 @@
                 for (var k = store.length - 1; k >= 0; k--) if (store[k].openTime === t) { bar = store[k]; break; }
                 if (bar) y = (l.yloc === 'ab' || l.yloc === 'abovebar') ? bar.high : bar.low;
             }
-            out.labels.push({ x: t, y: y, text: l.text, style: l.style, color: l.color, textcolor: l.textcolor, size: l.size, yloc: l.yloc, tooltip: l.tooltip });
+            out.labels.push({ x: t, y: y, text: l.text, style: l.style, color: l.color, textcolor: l.textcolor, size: l.size, yloc: l.yloc, tooltip: l.tooltip,
+                textalign: l.textalign, text_formatting: l.text_formatting });
         });
         return out;
     }

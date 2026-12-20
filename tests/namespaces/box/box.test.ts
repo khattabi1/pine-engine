@@ -32,6 +32,18 @@ describe('BOX Namespace', () => {
         expect(plots['__boxes__'].data.length).toBeGreaterThan(0);
     });
 
+    it('box.new() takes text_formatting by name', async () => {
+        const pineTS = new PineTS(Provider.Mock, 'BTCUSDC', 'D', null, new Date('2025-01-01').getTime(), new Date('2025-11-20').getTime());
+
+        const { result } = await pineTS.run((context) => {
+            var b = box.new(0, 60000, 10, 50000, { text: 'Asia', text_formatting: 'bold' });
+            var b_format = b.text_formatting;
+            return { b_format };
+        }, undefined, undefined, { sourceMode: 'trustedJavaScript' });
+
+        expect(result.b_format[0]).toBe('bold');
+    });
+
     it('box.new() with all parameters', async () => {
         const pineTS = new PineTS(Provider.Mock, 'BTCUSDC', 'D', null, new Date('2025-01-01').getTime(), new Date('2025-11-20').getTime());
 
