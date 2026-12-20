@@ -10,7 +10,7 @@
 // Replies (plot arrays moved back):
 //   { v: 2, type: 'result', id, manifest, plots: { [key]: Float64Array }, colors: { [key]: (string|null)[] },
 //     drawings: { lines, boxes, labels }, ms, from? }      NaN in a plot means na
-//   manifest = { title, overlay, inputs, plots: [{ key, title, kind, color, linewidth?, linestyle?, shape?, char?,
+//   manifest = { title, overlay, inputs, plots: [{ key, title, kind, color, linewidth?, linestyle?, shape?, char?, size?,
 //     location?, text? }], fills: [{ key, plot1, plot2, title, color }] }
 //   colors[key] is sent only when a plot's colour changes from bar to bar (always for background and barcolor)
 //   drawings: x in bar open time (ms), whatever the script's xloc; deleted objects left out
@@ -37,7 +37,7 @@
     function plotMeta(key, p) {
         var o = p.options || {};
         var m = { key: key, title: p.title != null ? String(p.title) : key, kind: KINDS[o.style] || 'line', color: o.color != null ? o.color : null };
-        ['linewidth', 'linestyle', 'shape', 'char', 'location', 'text'].forEach(function (k) { if (o[k] != null) m[k] = o[k]; });
+        ['linewidth', 'linestyle', 'shape', 'char', 'location', 'text', 'size'].forEach(function (k) { if (o[k] != null) m[k] = o[k]; });
         return m;
     }
 
