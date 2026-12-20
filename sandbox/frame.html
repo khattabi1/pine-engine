@@ -60,7 +60,7 @@
         if (e.source !== parent) return;
         var msg = e.data;
         if (!msg || msg.v !== 1 || typeof msg.id !== 'string') return;
-        if (msg.type === 'run' || msg.type === 'probe') {
+        if (msg.type === 'run' || msg.type === 'append' || msg.type === 'probe') {
             queue.push(msg);
             next();
         }
