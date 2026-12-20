@@ -20,13 +20,38 @@
     var ENGINE = /*ENGINE*/'';
     var WORKER = /*WORKER*/'';
     var url = URL.createObjectURL(new Blob([ENGINE, '\n;\n', WORKER], { type: 'text/javascript' }));
+    var DEFAULT_TIMEOUT_MS = 5000;
     var worker = null;
+    var queue = [];   // requests waiting for the worker, one run at a time
+    var current = null; // { msg, timer }
+
+    function reply(msg) { parent.postMessage(msg, '*'); }
 
     function startWorker() {
         worker = new Worker(url);
         worker.onmessage = function (e) {
-            if (e.data && e.data.v === 1) parent.postMessage(e.data, '*');
+            var msg = e.data;
+            if (!msg || msg.v !== 1 || !current || msg.id !== current.msg.id) return;
+            clearTimeout(current.timer);
+            current = null;
+            reply(msg);
+            next();
         };
+    }
+
+    // a run over its time is stopped hard: the worker is thrown away and a fresh one takes the next request
+    function next() {
+        if (current || !queue.length) return;
+        var msg = queue.shift();
+        var ms = Number(msg.timeoutMs) > 0 ? Number(msg.timeoutMs) : DEFAULT_TIMEOUT_MS;
+        current = { msg: msg, timer: setTimeout(function () {
+            worker.terminate();
+            startWorker();
+            current = null;
+            reply({ v: 1, type: 'error', id: msg.id, kind: 'timeout', message: 'The script ran longer than ' + ms + ' ms and was stopped.' });
+            next();
+        }, ms) };
+        worker.postMessage(msg);
     }
     startWorker();
 
@@ -35,7 +60,10 @@
         if (e.source !== parent) return;
         var msg = e.data;
         if (!msg || msg.v !== 1 || typeof msg.id !== 'string') return;
-        if (msg.type === 'run') worker.postMessage(msg);
+        if (msg.type === 'run' || msg.type === 'probe') {
+            queue.push(msg);
+            next();
+        }
     });
 
     parent.postMessage({ v: 1, type: 'ready' }, '*');

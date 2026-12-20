@@ -6,7 +6,8 @@
 //   { v: 1, type: 'run', id, script, bars, inputs? }
 // Replies:
 //   { v: 1, type: 'result', id, manifest: { inputs, plots: [{ title, kind }], overlay }, plots: { [key]: (number|null)[] }, drawings: { [kind]: count }, ms }
-//   { v: 1, type: 'error', id, kind: 'compile' | 'runtime', message, line? }
+//   { v: 1, type: 'error', id, kind: 'compile' | 'runtime' | 'limit', message, line? }
+// ('limit' is the engine's own budget: loop iterations, work units, memory. The frame adds 'timeout'.)
 /* global PineTSLib */
 (function () {
     'use strict';
@@ -30,7 +31,8 @@
         var message = String((err && err.message) || err);
         var at = /at (\d+):(\d+)/.exec(message);
         var compile = /transpile|Unexpected token|SyntaxError|Parse/i.test(message) || (err && err.name === 'SyntaxError');
-        var out = { kind: compile ? 'compile' : 'runtime', message: message };
+        var limit = (err && err.code === 'RESOURCE_LIMIT') || /budget exceeded/i.test(message);
+        var out = { kind: limit ? 'limit' : compile ? 'compile' : 'runtime', message: message };
         if (at) out.line = Number(at[1]);
         return out;
     }
@@ -68,6 +70,10 @@
     self.onmessage = async function (e) {
         var req = e.data;
         if (!req || req.v !== 1) return;
+        if (req.type === 'probe' && typeof probe === 'function') {
+            self.postMessage({ v: 1, type: 'probe', id: req.id, result: await probe() });
+            return;
+        }
         if (req.type === 'run') {
             try {
                 self.postMessage(await run(req));
