@@ -184,12 +184,16 @@ export function localTimeToUTC(dateStr: string, timeStr: string, timezone: strin
     // Use Intl to find the UTC offset for this timezone at this moment.
     // Strategy: format the naive UTC time in the target timezone, parse back,
     // compute the difference = the timezone's UTC offset.
-    const formatter = new Intl.DateTimeFormat('en-US', {
-        timeZone: timezone,
-        year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', second: '2-digit',
-        hour12: false,
-    });
+    let formatter = utcOffsetFormatters.get(timezone);
+    if (!formatter) {
+        formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone: timezone,
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit',
+            hour12: false,
+        });
+        utcOffsetFormatters.set(timezone, formatter);
+    }
 
     const parts = formatter.formatToParts(new Date(naiveUtcMs));
     const get = (type: string) => parseInt(parts.find(p => p.type === type)!.value, 10);
@@ -310,11 +314,16 @@ export function computeSessionClose(
  * Convert UTC ms to a local date string "YYYY-MM-DD" in the given timezone.
  * @internal
  */
+// one formatter per timezone: building an Intl.DateTimeFormat is slow, using one is not
+const utcOffsetFormatters = new Map<string, Intl.DateTimeFormat>();
+const localDateFormatters = new Map<string, Intl.DateTimeFormat>();
+
 function _utcMsToLocalDate(utcMs: number, timezone: string): string {
-    const formatter = new Intl.DateTimeFormat('en-CA', {
-        timeZone: timezone,
-        year: 'numeric', month: '2-digit', day: '2-digit',
-    });
+    let formatter = localDateFormatters.get(timezone);
+    if (!formatter) {
+        formatter = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
+        localDateFormatters.set(timezone, formatter);
+    }
     return formatter.format(new Date(utcMs));
 }
 

@@ -20,6 +20,28 @@ function unwrapTimeArgs(args: any[]): any[] {
 
 // ── Shared timezone utility ──────────────────────────────────────────
 
+// BacktestAI: building an Intl.DateTimeFormat costs far more than using one, and session scripts ask for the parts
+// of every bar's time (a 20,000 bar session script spent most of its run here). One formatter per timezone.
+const partsFormatters = new Map<string, Intl.DateTimeFormat>();
+function partsFormatter(timezone: string): Intl.DateTimeFormat {
+    let f = partsFormatters.get(timezone);
+    if (!f) {
+        f = new Intl.DateTimeFormat('en-US', {
+            timeZone: timezone,
+            year: 'numeric',
+            month: 'numeric',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: 'numeric',
+            second: 'numeric',
+            weekday: 'short',
+            hour12: false,
+        });
+        partsFormatters.set(timezone, f);
+    }
+    return f;
+}
+
 interface DateParts {
     year: number;
     month: number; // 1-12
@@ -72,18 +94,7 @@ export function getDatePartsInTimezone(timestamp: number, timezone: string): Dat
 
     // IANA timezone name — use Intl.DateTimeFormat
     try {
-        const formatter = new Intl.DateTimeFormat('en-US', {
-            timeZone: timezone,
-            year: 'numeric',
-            month: 'numeric',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: 'numeric',
-            second: 'numeric',
-            weekday: 'short',
-            hour12: false,
-        });
-        const parts = formatter.formatToParts(new Date(timestamp));
+        const parts = partsFormatter(timezone).formatToParts(new Date(timestamp));
         const get = (type: string) => parseInt(parts.find((p) => p.type === type)?.value || '0', 10);
 
         let hour = get('hour');

@@ -78,6 +78,8 @@ const LIBRARY_ARGS_TYPES = { title: 'string', overlay: 'boolean', dynamic_reques
  * - Bare `na` → `na.__value` → NaN
  * - `na(x)` → `na.any(x)` → checks if x is NaN
  */
+const ianaFormatters = new Map<string, Intl.DateTimeFormat>();
+
 export class NAHelper {
     get __value() {
         return NaN;
@@ -480,17 +482,21 @@ export class Core {
         const utcEstimate = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
         if (year >= 0 && year < 100) utcEstimate.setUTCFullYear(year);
 
-        // Format the estimate in the target timezone to extract its parts
-        const formatter = new Intl.DateTimeFormat('en-US', {
-            timeZone: timezone,
-            year: 'numeric',
-            month: 'numeric',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: 'numeric',
-            second: 'numeric',
-            hour12: false,
-        });
+        // Format the estimate in the target timezone to extract its parts (one formatter per timezone: building one is slow)
+        let formatter = ianaFormatters.get(timezone);
+        if (!formatter) {
+            formatter = new Intl.DateTimeFormat('en-US', {
+                timeZone: timezone,
+                year: 'numeric',
+                month: 'numeric',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: 'numeric',
+                second: 'numeric',
+                hour12: false,
+            });
+            ianaFormatters.set(timezone, formatter);
+        }
 
         const parts = formatter.formatToParts(utcEstimate);
         const get = (type: string) => parseInt(parts.find((p) => p.type === type)?.value || '0', 10);
