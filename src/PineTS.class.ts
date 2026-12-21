@@ -936,6 +936,7 @@ export class PineTS {
 
             return { newCandles, updatedLastCandle };
         } catch (error) {
+            if (error instanceof PineRuntimeError && error.code === 'RESOURCE_LIMIT') throw error;
             console.error('Error updating market data:', error);
             return { newCandles: 0, updatedLastCandle: false };
         }
@@ -1004,6 +1005,9 @@ export class PineTS {
         // Guard: skip if no data (e.g. secondary context failed to load from provider)
         if (this.data.length === 0 || Array.isArray(this.source)) return false;
 
+        // A replay append starts a new provider-call allowance. Cached request.security
+        // children share this budget and must never renew it during the same step.
+        if (!this._inheritedExecutionBudget) this._providerLoadBudget.providerCalls = 0;
         const { newCandles, updatedLastCandle } = await this._updateMarketData();
         if (newCandles === 0 && !updatedLastCandle) return false;
 

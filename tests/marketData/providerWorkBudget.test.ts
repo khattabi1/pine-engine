@@ -46,6 +46,30 @@ function bars(count: number): Kline[] {
 }
 
 describe('aggregate provider work budget', () => {
+    it('keeps a replay live for 600 updates with one provider call per append', async () => {
+        const provider = new CountingProvider();
+        provider.nextBars = bars(2);
+        const pine = new PineTS(provider, 'TEST', '1');
+        const ctx = await pine.run('//@version=6\nindicator("test")\nplot(close, "price")');
+        for (let tick = 1; tick <= 600; tick++) {
+            provider.nextBars = [{ ...bars(2)[1], close: tick }];
+            expect(await pine.updateTail(ctx)).toBe(true);
+            expect(ctx.plots.price.data.at(-1).value).toBe(tick);
+        }
+    });
+
+    it('stops a secondary fetch at call 201 within the parent step', async () => {
+        const budget = new ExecutionBudget();
+        const provider = new CountingProvider();
+        provider.nextBars = bars(2);
+        const child = new PineTS(provider, 'TEST', '1', undefined, undefined, undefined, { executionBudget: budget });
+        const ctx = await child.run('//@version=6\nindicator("test")\nplot(close)');
+        while (budget.providerCalls < 199) budget.chargeProviderCall();
+        expect(await child.updateTail(ctx)).toBe(true);
+        expect(budget.providerCalls).toBe(200);
+        await expect(child.updateTail(ctx)).rejects.toThrow(/provider calls/);
+    });
+
     it('rejects a huge minute aggregation before calling the native provider', async () => {
         const provider = new CountingProvider();
         await expect(provider.getMarketData('TEST', '1439', 100_000)).rejects.toThrow(/provider.*bars|raw bars/i);
